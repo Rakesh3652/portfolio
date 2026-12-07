@@ -1,0 +1,120 @@
+{
+  "profile": {
+    "full_name": "Rakesh Prajapati",
+    "headline": "AI Engineer and Full-Stack Developer",
+    "location": "Mumbai, Maharashtra, India",
+    "email": "rakeshp8108@gmail.com",
+    "linkedin_url": "https://www.linkedin.com/in/rakesh-prajapati-51b86a290",
+    "github_url": "https://github.com/Rakesh3652",
+    "leetcode_url": "https://leetcode.com/u/ABSxBOSS/",
+    "education": "B.E. Computer Science & Engineering (Cyber Security), Thakur College of Engineering and Technology, Aug 2023 to May 2027 (expected), CGPA 8.95 up to 6th semester"
+  },
+
+  "projects": [
+    {
+      "slug": "securedocs-ai",
+      "name": "SecureDocs AI",
+      "summary": "RAG assistant for security documents, built from scratch without LangChain.",
+      "highlights": [
+        "PDF cleaning and recursive chunking, MiniLM embeddings, hybrid search (pgvector + Postgres full-text) merged with Reciprocal Rank Fusion, cross-encoder re-ranking, LLM query rewriting, multi-query retrieval and neighbor expansion.",
+        "Cited, streamed answers (Server-Sent Events) via FastAPI and a React + Tailwind UI; packaged with Docker Compose and nginx; admin key for uploads and rate limiting.",
+        "Five guardrail layers; red-teamed with poisoned documents. An evaluation harness (19 test cases, code checks + an LLM judge) showed injection blocking at 33%; a link-allowlist output guard raised it to 100%. Query rewriting and neighbor expansion lifted \"list the OWASP Top 10\" from 4/10 to 10/10."
+      ],
+      "tech": ["Python", "FastAPI", "PostgreSQL", "pgvector", "React", "Docker"],
+      "is_featured": true
+    },
+    {
+      "slug": "edemy-lms",
+      "name": "Edemy LMS",
+      "summary": "Full-stack course-selling platform with student and educator roles.",
+      "highlights": [
+        "Student and educator roles using Clerk authentication; users synced to MongoDB via signed (Svix) webhooks.",
+        "Razorpay payments with server-side pricing, HMAC-SHA256 signature verification and idempotent enrollment; course uploads (Multer, Cloudinary), progress tracking, ratings.",
+        "Deployed as serverless Express on Vercel with MongoDB Atlas; token-based role middleware protecting routes."
+      ],
+      "tech": ["React.js", "Node.js", "Express.js", "MongoDB", "Clerk", "Razorpay", "Cloudinary"],
+      "is_featured": false
+    },
+    {
+      "slug": "moderation-guard",
+      "name": "Moderation Guard",
+      "summary": "Chrome extension (BE project) that scans web pages in real time for harmful images and text.",
+      "highlights": [
+        "Classifies images with a MobileNetV2 NSFW model, extracts in-image text with OCR, and scores text toxicity with a keyword scorer.",
+        "Maps results to severity tiers (Safe/Mild/Toxic/Critical) driving blur/hide actions, activity logging, notifications and a live dashboard.",
+        "Solved Manifest V3 limits (no CDN code, no eval) by self-hosting libraries and using TensorFlow.js's WASM backend."
+      ],
+      "tech": ["Chrome Extension (Manifest V3)", "JavaScript", "TensorFlow.js", "Tesseract.js"],
+      "is_featured": false
+    },
+    {
+      "slug": "techshowcase",
+      "name": "TechShowcase",
+      "summary": "Project-discovery platform where developers showcase projects with descriptions and tech stacks.",
+      "highlights": [
+        "Independently designed and built the platform end to end.",
+        "End-to-end authentication/authorization, REST APIs, PostgreSQL data layer, responsive Tailwind frontend, and deployment."
+      ],
+      "tech": ["Java", "Spring Boot", "PostgreSQL", "Tailwind CSS", "JavaScript"],
+      "is_featured": false
+    }
+  ],
+
+  "skills": {
+    "Languages": ["Java", "C++", "Python", "JavaScript", "SQL"],
+    "Frontend": ["HTML5", "CSS3", "Tailwind CSS", "React.js", "Redux"],
+    "Backend": ["Spring Boot", "Node.js", "Express.js", "FastAPI", "REST APIs", "MVC Architecture", "System Design"],
+    "Databases": ["PostgreSQL", "pgvector", "MySQL", "MongoDB"],
+    "AI & ML": ["Generative AI", "RAG", "Embeddings", "Prompt Engineering", "LLM Fundamentals", "Agentic AI", "NumPy", "Pandas", "Matplotlib", "ML algorithms (Regression, KNN, Decision Trees, Clustering)"],
+    "Cybersecurity": ["Linux", "Networking", "OWASP Top 10", "Nmap", "Wireshark", "Burp Suite", "TryHackMe", "CTF"],
+    "Developer tools": ["Git", "GitHub", "Maven", "Postman", "IntelliJ IDEA", "VS Code", "Docker"]
+  },
+
+  "experience": [
+    {
+      "role": "Full Stack Java Developer Intern",
+      "organization": "Labmentix",
+      "location": "Remote",
+      "start_month": "2025-12-01",
+      "end_month": "2026-04-01",
+      "bullets": [
+        "Developed full-stack web apps with Java, Spring Boot, React.js and PostgreSQL, including Portfolio CMS and TechShowcase platforms.",
+        "Built and integrated REST APIs with JWT-based authentication and authorization.",
+        "Designed PostgreSQL schemas with query optimization; built responsive React.js and Tailwind CSS frontends integrated with the backend.",
+        "Took part in testing, debugging and deployment workflows; used Git and GitHub."
+      ]
+    },
+    {
+      "role": "Member, OWASP Working Committee",
+      "organization": "TCET OWASP",
+      "location": null,
+      "start_month": "2024-03-01",
+      "end_month": "2025-03-01",
+      "bullets": [
+        "Cybersecurity awareness initiatives.",
+        "Assisted in vulnerability assessment activities.",
+        "Secure coding awareness programs applying OWASP Top 10 concepts."
+      ]
+    },
+    {
+      "role": "Cyber Awareness & Safety Intern",
+      "organization": "Cyber Peace",
+      "location": null,
+      "start_month": "2024-01-01",
+      "end_month": "2024-03-01",
+      "bullets": [
+        "Promoted cyber hygiene and responsible digital behavior through community awareness campaigns.",
+        "Took part in online-safety education activities."
+      ]
+    }
+  ],
+
+  "certifications": [
+    { "name": "Pre Security", "issuer": "TryHackMe", "kind": "certification" },
+    { "name": "Cyber Security 101", "issuer": "TryHackMe", "kind": "certification" },
+    { "name": "Network Technician Career Path", "issuer": "Cisco", "kind": "certification" },
+    { "name": "Junior Cybersecurity Analyst", "issuer": "Cisco", "kind": "certification" },
+    { "name": "Presented the research paper \"Conducting Polymer\" at MULTICON-W Conference 2024", "issuer": "MULTICON-W", "kind": "achievement" },
+    { "name": "Active CTF participant on TryHackMe", "issuer": "TryHackMe", "kind": "achievement" }
+  ]
+}
