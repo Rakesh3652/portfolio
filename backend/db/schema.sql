@@ -98,3 +98,31 @@ CREATE TABLE IF NOT EXISTS chunks (
 
 CREATE INDEX IF NOT EXISTS chunks_embedding_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS chunks_tsv_gin ON chunks USING gin (tsv);
+
+-- -----------------------------------------------------------------
+-- Live data (filled by sync jobs)
+-- -----------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS github_repos (
+    id            bigint PRIMARY KEY,          -- GitHub's own repo id
+    full_name     text NOT NULL UNIQUE,        -- "owner/name"
+    name          text NOT NULL,
+    description   text,
+    html_url      text NOT NULL,
+    homepage      text,
+    topics        text[] NOT NULL DEFAULT '{}',
+    languages     jsonb NOT NULL DEFAULT '{}', -- {"Python": 12345, ...} bytes per language
+    stars         integer NOT NULL DEFAULT 0,
+    is_archived   boolean NOT NULL DEFAULT false,
+    pushed_at     timestamptz,
+    readme        text,                        -- phone numbers redacted before storage
+    readme_hash   text,                        -- SHA-256, used to skip unchanged READMEs
+    synced_at     timestamptz NOT NULL DEFAULT now()
+);
+
+-- Key/value cache for live widgets: 'github' and (Lesson 10) 'leetcode'.
+CREATE TABLE IF NOT EXISTS live_stats (
+    key         text PRIMARY KEY,
+    data        jsonb NOT NULL,
+    fetched_at  timestamptz NOT NULL DEFAULT now()
+);

@@ -84,8 +84,8 @@ def main() -> None:
         seed_profile(conn, data["profile"])
         replace_seed_rows(
             conn, "projects",
-            ["slug", "name", "summary", "highlights", "tech", "is_featured", "sort_order"],
-            numbered(data["projects"]),
+            ["slug", "name", "summary", "highlights", "tech", "github_repo", "is_featured", "sort_order"],
+            [{"github_repo": None, **row} for row in numbered(data["projects"])],
         )
         replace_seed_rows(conn, "skills", ["category", "name", "sort_order"], numbered(skill_rows))
         replace_seed_rows(
