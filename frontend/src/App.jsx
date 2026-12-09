@@ -5,7 +5,7 @@ import Footer from "./components/Footer";
 import Hero from "./components/hero/Hero";
 import JourneySection from "./components/journey/JourneySection";
 import Navbar from "./components/Navbar";
-import Placeholder from "./components/Placeholder";
+import StatsSection from "./components/stats/StatsSection";
 import ProjectsGrid from "./components/projects/ProjectsGrid";
 import Section from "./components/Section";
 import SkillsSection from "./components/skills/SkillsSection";
@@ -48,10 +48,11 @@ export default function App() {
           <SkillsSection skills={data?.skills} />
         </Section>
 
-        <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub">
-          <Placeholder lesson={10} />
+              <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub">
+          <StatsSection profile={profile} />
         </Section>
 
+        
         <Section id="journey" eyebrow="05 / journey" title="Experience and certifications">
           <JourneySection experience={data?.experience} certifications={data?.certifications} />
         </Section>
