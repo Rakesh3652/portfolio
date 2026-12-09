@@ -1,0 +1,79 @@
+"""POST /api/chat: grounded, streamed answers about Rakesh (Server-Sent Events)."""
+
+import json
+import logging
+import os
+from collections.abc import Iterator
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
+
+from app.db import get_conn
+from app.llm import MODEL_MAIN, LLMError, stream_chat
+from app.rag.answer import build_messages, build_sources, no_answer_text
+from app.rag.retrieval import retrieve
+
+router = APIRouter(prefix="/api", tags=["chat"])
+logger = logging.getLogger(__name__)
+
+FALLBACK_EMAIL = "the email on this site"
+
+
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    role: Literal["user", "assistant"]
+    content: str = Field(max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    message: str = Field(min_length=1, max_length=500)
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)  # used from Lesson 15
+
+
+def _sse(event: str, data) -> str:
+    """Format one Server-Sent Event."""
+    return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+def _stream_answer(question: str, chunks: list[dict], sources: list[dict], email: str) -> Iterator[str]:
+    if not chunks:
+        # Nothing relevant was retrieved: answer honestly without spending LLM quota.
+        yield _sse("token", {"text": no_answer_text(email)})
+        yield _sse("done", {})
+        return
+
+    try:
+        for piece in stream_chat(build_messages(question, chunks, email), model=MODEL_MAIN):
+            yield _sse("token", {"text": piece})
+    except LLMError:
+        logger.exception("Answer generation failed")
+        yield _sse("error", {"message": "The assistant is temporarily unavailable. Please try again shortly."})
+        return
+
+    yield _sse("sources", sources)
+    yield _sse("done", {})
+
+
+@router.post("/chat")
+def chat_endpoint(body: ChatRequest) -> StreamingResponse:
+    if os.environ.get("CHAT_ENABLED", "").lower() != "true":
+        raise HTTPException(status_code=503, detail="Chat is not enabled yet.")
+
+    try:
+        with get_conn() as conn:
+            chunks = retrieve(conn, body.message)
+            sources = build_sources(conn, chunks)
+            profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
+    except Exception:
+        logger.exception("Retrieval failed")
+        raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
+
+    email = profile["email"] if profile else FALLBACK_EMAIL
+    return StreamingResponse(
+        _stream_answer(body.message, chunks, sources, email),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

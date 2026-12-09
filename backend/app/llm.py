@@ -1,6 +1,8 @@
-"""Groq chat completions (OpenAI-compatible API). Streaming is added in Lesson 14."""
+"""Groq chat completions (OpenAI-compatible API): single replies and token streaming."""
 
+import json
 import os
+from collections.abc import Iterator
 
 import httpx
 
@@ -20,6 +22,16 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {key}"}
 
 
+def _payload(messages, model, max_tokens, temperature, reasoning_effort) -> dict:
+    return {
+        "model": model,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "reasoning_effort": reasoning_effort,
+    }
+
+
 def chat(
     messages: list[dict],
     *,
@@ -31,20 +43,44 @@ def chat(
     timeout: float = 30,
 ) -> str:
     """Single (non-streaming) completion. Returns the assistant's text."""
-    payload = {
-        "model": model,
-        "messages": messages,
-        "max_tokens": max_tokens,
-        "temperature": temperature,
-        "reasoning_effort": reasoning_effort,
-    }
+    payload = _payload(messages, model, max_tokens, temperature, reasoning_effort)
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
-
     try:
         response = httpx.post(GROQ_URL, headers=_headers(), json=payload, timeout=timeout)
         response.raise_for_status()
     except httpx.HTTPError as exc:
         raise LLMError(f"Groq request failed: {exc}") from exc
-
     return response.json()["choices"][0]["message"].get("content") or ""
+
+
+def stream_chat(
+    messages: list[dict],
+    *,
+    model: str = MODEL_MAIN,
+    max_tokens: int = 700,
+    temperature: float = 0.3,
+    reasoning_effort: str = "low",
+    timeout: float = 60,
+) -> Iterator[str]:
+    """Yield answer text pieces as Groq generates them (reasoning tokens are not forwarded)."""
+    payload = {**_payload(messages, model, max_tokens, temperature, reasoning_effort), "stream": True}
+    try:
+        with httpx.stream("POST", GROQ_URL, headers=_headers(), json=payload, timeout=timeout) as response:
+            if response.status_code >= 400:
+                response.read()
+                raise LLMError(f"Groq returned {response.status_code}: {response.text[:300]}")
+            for line in response.iter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data = line[len("data: "):].strip()
+                if data == "[DONE]":
+                    break
+                choices = json.loads(data).get("choices") or []
+                if not choices:
+                    continue
+                text = choices[0].get("delta", {}).get("content")
+                if text:
+                    yield text
+    except httpx.HTTPError as exc:
+        raise LLMError(f"Groq stream failed: {exc}") from exc
