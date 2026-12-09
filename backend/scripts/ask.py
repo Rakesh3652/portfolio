@@ -33,6 +33,14 @@ def ask(question: str, history: list[dict]) -> str:
                 elif event == "token":
                     answer_parts.append(data["text"])
                     print(data["text"], end="", flush=True)
+                elif event == "cards":
+                    for block in data:
+                        if block["type"] == "projects":
+                            print("\n\n[Project cards]")
+                            for item in block["items"]:
+                                print(f"  * {item['name']}: {item['summary']}  {item['repo_url'] or ''}")
+                        elif block["type"] == "contact":
+                            print("\n\n[Contact buttons] " + " | ".join(f"{i['label']}: {i['url']}" for i in block["items"]))
                 elif event == "sources" and data:
                     print("\n\nSources:")
                     for source in data:

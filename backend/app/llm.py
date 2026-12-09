@@ -1,4 +1,4 @@
-"""Groq chat completions (OpenAI-compatible API): single replies and token streaming."""
+"""Groq chat completions (OpenAI-compatible API): single replies, token streaming and tool calls."""
 
 import json
 import os
@@ -8,7 +8,7 @@ import httpx
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL_MAIN = "openai/gpt-oss-120b"   # final answers
-MODEL_SMALL = "openai/gpt-oss-20b"   # re-ranking, query rewriting, checks
+MODEL_SMALL = "openai/gpt-oss-20b"   # re-ranking, query rewriting, tool choice, checks
 
 
 class LLMError(RuntimeError):
@@ -84,3 +84,35 @@ def stream_chat(
                     yield text
     except httpx.HTTPError as exc:
         raise LLMError(f"Groq stream failed: {exc}") from exc
+
+
+def chat_tools(
+    messages: list[dict],
+    tools: list[dict],
+    *,
+    model: str = MODEL_SMALL,
+    max_tokens: int = 400,
+    timeout: float = 30,
+) -> list[dict]:
+    """Let the model choose tools. Returns [{"name": ..., "arguments": {...}}] (possibly empty)."""
+    payload = {
+        **_payload(messages, model, max_tokens, 0, "low"),
+        "tools": tools,
+        "tool_choice": "auto",
+    }
+    try:
+        response = httpx.post(GROQ_URL, headers=_headers(), json=payload, timeout=timeout)
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        raise LLMError(f"Groq tool call failed: {exc}") from exc
+
+    message = response.json()["choices"][0]["message"]
+    calls = []
+    for call in message.get("tool_calls") or []:
+        function = call.get("function") or {}
+        try:
+            arguments = json.loads(function.get("arguments") or "{}")
+        except json.JSONDecodeError:
+            continue  # malformed arguments: skip this call
+        calls.append({"name": function.get("name"), "arguments": arguments if isinstance(arguments, dict) else {}})
+    return calls

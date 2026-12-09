@@ -15,6 +15,7 @@ from app.llm import MODEL_MAIN, LLMError, stream_chat
 from app.rag.answer import build_messages, build_sources, no_answer_text
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
+from app.rag.tools import plan_tools, run_tools
 
 router = APIRouter(prefix="/api", tags=["chat"])
 logger = logging.getLogger(__name__)
@@ -45,12 +46,15 @@ def _stream_answer(
     turns: list[dict],
     chunks: list[dict],
     sources: list[dict],
+    blocks: list[dict],
     email: str,
 ) -> Iterator[str]:
     yield _sse("meta", {"search_query": search_query})
 
     if not chunks:
         yield _sse("token", {"text": no_answer_text(email)})
+        if blocks:
+            yield _sse("cards", blocks)
         yield _sse("done", {})
         return
 
@@ -62,6 +66,8 @@ def _stream_answer(
         yield _sse("error", {"message": "The assistant is temporarily unavailable. Please try again shortly."})
         return
 
+    if blocks:
+        yield _sse("cards", blocks)
     yield _sse("sources", sources)
     yield _sse("done", {})
 
@@ -72,20 +78,22 @@ def chat_endpoint(body: ChatRequest) -> StreamingResponse:
         raise HTTPException(status_code=503, detail="Chat is not enabled yet.")
 
     turns = recent_turns([turn.model_dump() for turn in body.history])
-    search_query = rewrite_question(body.message, turns)  # LLM call before opening the database
+    search_query = rewrite_question(body.message, turns)
 
     try:
         with get_conn() as conn:
             chunks = retrieve(conn, search_query)
             sources = build_sources(conn, chunks)
             profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
+            catalog = conn.execute("SELECT slug, name FROM projects ORDER BY sort_order, id LIMIT 40").fetchall()
+            blocks = run_tools(conn, plan_tools(search_query, catalog))
     except Exception:
         logger.exception("Retrieval failed")
         raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
 
     email = profile["email"] if profile else FALLBACK_EMAIL
     return StreamingResponse(
-        _stream_answer(body.message, search_query, turns, chunks, sources, email),
+        _stream_answer(body.message, search_query, turns, chunks, sources, blocks, email),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
