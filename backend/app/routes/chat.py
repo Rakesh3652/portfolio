@@ -1,4 +1,4 @@
-"""POST /api/chat: grounded, streamed answers about Rakesh (Server-Sent Events)."""
+"""POST /api/chat: guarded, grounded, streamed answers about Rakesh (Server-Sent Events)."""
 
 import json
 import logging
@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.db import get_conn
 from app.llm import MODEL_MAIN, LLMError, stream_chat
 from app.rag.answer import build_messages, build_sources, no_answer_text
+from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
 from app.rag.tools import plan_tools, run_tools
@@ -21,6 +22,7 @@ router = APIRouter(prefix="/api", tags=["chat"])
 logger = logging.getLogger(__name__)
 
 FALLBACK_EMAIL = "the email on this site"
+SSE_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
 
 
 class ChatTurn(BaseModel):
@@ -38,6 +40,11 @@ class ChatRequest(BaseModel):
 def _sse(event: str, data) -> str:
     """Format one Server-Sent Event."""
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+def _stream_refusal() -> Iterator[str]:
+    yield _sse("token", {"text": REFUSAL_TEXT})
+    yield _sse("done", {})
 
 
 def _stream_answer(
@@ -58,14 +65,25 @@ def _stream_answer(
         yield _sse("done", {})
         return
 
+    guard = OutputGuard()
     try:
         for piece in stream_chat(build_messages(question, chunks, email, turns), model=MODEL_MAIN):
-            yield _sse("token", {"text": piece})
+            safe = guard.feed(piece)
+            if guard.leaked:
+                logger.warning("Canary detected in model output; stream stopped")
+                yield _sse("token", {"text": "\n\n" + REFUSAL_TEXT})
+                yield _sse("done", {})
+                return
+            if safe:
+                yield _sse("token", {"text": safe})
     except LLMError:
         logger.exception("Answer generation failed")
         yield _sse("error", {"message": "The assistant is temporarily unavailable. Please try again shortly."})
         return
 
+    tail = guard.flush()
+    if tail:
+        yield _sse("token", {"text": tail})
     if blocks:
         yield _sse("cards", blocks)
     yield _sse("sources", sources)
@@ -76,6 +94,11 @@ def _stream_answer(
 def chat_endpoint(body: ChatRequest) -> StreamingResponse:
     if os.environ.get("CHAT_ENABLED", "").lower() != "true":
         raise HTTPException(status_code=503, detail="Chat is not enabled yet.")
+
+    allowed, reason = check_input(body.message, [turn.content for turn in body.history])
+    if not allowed:
+        logger.warning("Blocked chat input (%s): %.80r", reason, body.message)
+        return StreamingResponse(_stream_refusal(), media_type="text/event-stream", headers=SSE_HEADERS)
 
     turns = recent_turns([turn.model_dump() for turn in body.history])
     search_query = rewrite_question(body.message, turns)
@@ -95,5 +118,5 @@ def chat_endpoint(body: ChatRequest) -> StreamingResponse:
     return StreamingResponse(
         _stream_answer(body.message, search_query, turns, chunks, sources, blocks, email),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+        headers=SSE_HEADERS,
     )

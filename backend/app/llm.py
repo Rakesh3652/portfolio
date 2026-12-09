@@ -23,14 +23,15 @@ def _headers() -> dict:
 
 
 def _payload(messages, model, max_tokens, temperature, reasoning_effort) -> dict:
-    return {
+    payload = {
         "model": model,
         "messages": messages,
         "max_tokens": max_tokens,
         "temperature": temperature,
-        "reasoning_effort": reasoning_effort,
     }
-
+    if reasoning_effort:  # classifier models (Prompt Guard) don't accept this field
+        payload["reasoning_effort"] = reasoning_effort
+    return payload
 
 def chat(
     messages: list[dict],
