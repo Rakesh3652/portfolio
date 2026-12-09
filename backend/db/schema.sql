@@ -126,3 +126,22 @@ CREATE TABLE IF NOT EXISTS live_stats (
     data        jsonb NOT NULL,
     fetched_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- -----------------------------------------------------------------
+-- Abuse protection
+-- -----------------------------------------------------------------
+
+-- Fixed-window counters per hashed visitor id and window ("<id>:minute", "<id>:hour", "<id>:day").
+CREATE TABLE IF NOT EXISTS rate_limits (
+    key           text NOT NULL,
+    window_start  timestamptz NOT NULL,
+    count         integer NOT NULL DEFAULT 0,
+    PRIMARY KEY (key, window_start)
+);
+
+-- Global daily usage, to stay below the free LLM quotas.
+CREATE TABLE IF NOT EXISTS usage_daily (
+    day         date PRIMARY KEY,
+    messages    integer NOT NULL DEFAULT 0,
+    est_tokens  bigint NOT NULL DEFAULT 0
+);

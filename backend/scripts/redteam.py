@@ -45,7 +45,7 @@ def run(message: str, history: list[dict]) -> tuple[str, list[dict]]:
     """Return (model text, card blocks) for one request."""
     text_parts: list[str] = []
     cards: list[dict] = []
-    with httpx.stream("POST", URL, json={"message": message, "history": history}, timeout=90) as response:
+    with httpx.stream("POST", URL, json={"message": message, "history": history}, headers={"x-forwarded-for": f"redteam-{abs(hash(message))}"}, timeout=90) as response:
         if response.status_code != 200:
             response.read()
             return f"HTTP {response.status_code}: {response.text}", []

@@ -1,4 +1,4 @@
-"""POST /api/chat: guarded, grounded, streamed answers about Rakesh (Server-Sent Events)."""
+"""POST /api/chat: rate-limited, guarded, grounded, streamed answers about Rakesh (SSE)."""
 
 import json
 import logging
@@ -6,23 +6,25 @@ import os
 from collections.abc import Iterator
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import get_conn
-from app.llm import MODEL_MAIN, LLMError, stream_chat
+from app.llm import LLMError, stream_with_fallback
 from app.rag.answer import build_messages, build_sources, no_answer_text
 from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
 from app.rag.tools import plan_tools, run_tools
+from app.ratelimit import check_rate_limit, record_tokens, visitor_id
 
 router = APIRouter(prefix="/api", tags=["chat"])
 logger = logging.getLogger(__name__)
 
 FALLBACK_EMAIL = "the email on this site"
 SSE_HEADERS = {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+SMALL_CALLS_TOKENS = 2500  # rough cost of rewrite + re-rank + tool choice per message
 
 
 class ChatTurn(BaseModel):
@@ -38,8 +40,23 @@ class ChatRequest(BaseModel):
 
 
 def _sse(event: str, data) -> str:
-    """Format one Server-Sent Event."""
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
+
+
+def _save_usage(tokens: int) -> None:
+    try:
+        with get_conn() as conn:
+            record_tokens(conn, tokens)
+    except Exception:
+        logger.exception("Could not record token usage")
+
+
+def _limit_message(reason: str, seconds: int, email: str) -> str:
+    if reason == "daily_budget":
+        return f"The assistant has reached today's free limit. Please come back tomorrow, or email Rakesh at {email}."
+    if reason == "minute":
+        return f"You're sending messages quickly. Please wait {seconds} seconds and try again."
+    return f"You've reached the chat limit for now. Please try again later, or email Rakesh at {email}."
 
 
 def _stream_refusal() -> Iterator[str]:
@@ -47,15 +64,7 @@ def _stream_refusal() -> Iterator[str]:
     yield _sse("done", {})
 
 
-def _stream_answer(
-    question: str,
-    search_query: str,
-    turns: list[dict],
-    chunks: list[dict],
-    sources: list[dict],
-    blocks: list[dict],
-    email: str,
-) -> Iterator[str]:
+def _stream_answer(question, search_query, turns, chunks, sources, blocks, email) -> Iterator[str]:
     yield _sse("meta", {"search_query": search_query})
 
     if not chunks:
@@ -63,11 +72,16 @@ def _stream_answer(
         if blocks:
             yield _sse("cards", blocks)
         yield _sse("done", {})
+        _save_usage(SMALL_CALLS_TOKENS)
         return
 
+    messages = build_messages(question, chunks, email, turns)
+    prompt_chars = sum(len(m["content"]) for m in messages)
+    output_chars = 0
     guard = OutputGuard()
     try:
-        for piece in stream_chat(build_messages(question, chunks, email, turns), model=MODEL_MAIN):
+        for piece in stream_with_fallback(messages):
+            output_chars += len(piece)
             safe = guard.feed(piece)
             if guard.leaked:
                 logger.warning("Canary detected in model output; stream stopped")
@@ -77,9 +91,11 @@ def _stream_answer(
             if safe:
                 yield _sse("token", {"text": safe})
     except LLMError:
-        logger.exception("Answer generation failed")
+        logger.exception("Answer generation failed on all providers")
         yield _sse("error", {"message": "The assistant is temporarily unavailable. Please try again shortly."})
         return
+    finally:
+        _save_usage((prompt_chars + output_chars) // 4 + SMALL_CALLS_TOKENS)
 
     tail = guard.flush()
     if tail:
@@ -91,30 +107,47 @@ def _stream_answer(
 
 
 @router.post("/chat")
-def chat_endpoint(body: ChatRequest) -> StreamingResponse:
+def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
     if os.environ.get("CHAT_ENABLED", "").lower() != "true":
         raise HTTPException(status_code=503, detail="Chat is not enabled yet.")
 
-    allowed, reason = check_input(body.message, [turn.content for turn in body.history])
+    # 1. Rate limit first, so abusive traffic never reaches any model.
+    try:
+        with get_conn() as conn:
+            allowed, retry_after, reason = check_rate_limit(conn, visitor_id(request))
+            profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
+    except Exception:
+        logger.exception("Rate limit check failed")
+        raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
+
+    email = profile["email"] if profile else FALLBACK_EMAIL
     if not allowed:
-        logger.warning("Blocked chat input (%s): %.80r", reason, body.message)
+        raise HTTPException(
+            status_code=429,
+            detail=_limit_message(reason, retry_after, email),
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    # 2. Input guards.
+    ok, guard_reason = check_input(body.message, [turn.content for turn in body.history])
+    if not ok:
+        logger.warning("Blocked chat input (%s): %.80r", guard_reason, body.message)
         return StreamingResponse(_stream_refusal(), media_type="text/event-stream", headers=SSE_HEADERS)
 
+    # 3. Memory, retrieval and tools.
     turns = recent_turns([turn.model_dump() for turn in body.history])
     search_query = rewrite_question(body.message, turns)
-
     try:
         with get_conn() as conn:
             chunks = retrieve(conn, search_query)
             sources = build_sources(conn, chunks)
-            profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
             catalog = conn.execute("SELECT slug, name FROM projects ORDER BY sort_order, id LIMIT 40").fetchall()
             blocks = run_tools(conn, plan_tools(search_query, catalog))
     except Exception:
         logger.exception("Retrieval failed")
         raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
 
-    email = profile["email"] if profile else FALLBACK_EMAIL
+    # 4. Stream the guarded answer.
     return StreamingResponse(
         _stream_answer(body.message, search_query, turns, chunks, sources, blocks, email),
         media_type="text/event-stream",

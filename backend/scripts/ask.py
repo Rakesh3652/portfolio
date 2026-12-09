@@ -6,11 +6,12 @@ Start the API first (uvicorn main:app --reload), then from the backend folder:
 """
 
 import json
+import os
 import sys
 
 import httpx
 
-URL = "http://127.0.0.1:8000/api/chat"
+URL = os.environ.get("CHAT_URL", "http://127.0.0.1:8000/api/chat")
 MAX_HISTORY = 10
 
 
