@@ -1,0 +1,55 @@
+name: Daily data sync
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # every day at 02:17 UTC (07:47 IST)
+  workflow_dispatch: # adds a "Run workflow" button for manual runs
+
+permissions:
+  contents: read # least privilege: this job only reads the repo
+
+concurrency:
+  group: data-sync
+  cancel-in-progress: false # never run two syncs at once
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      GITHUB_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GITHUB_USERNAME: Rakesh3652
+      LEETCODE_USERNAME: ABSxBOSS
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: backend/.python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Apply database schema (idempotent)
+        run: python -m scripts.init_db
+
+      - name: Sync GitHub
+        run: python -m scripts.sync_github
+
+      - name: Sync LeetCode
+        if: ${{ !cancelled() }} # still runs if the GitHub step failed
+        run: python -m scripts.sync_leetcode
+
+      - name: Check live API health
+        if: ${{ !cancelled() }}
+        run: curl --fail --silent --show-error https://rakesh-prajapati.vercel.app/api/health
