@@ -29,6 +29,25 @@
   @keyframes blink {
     50% { opacity: 0; }
   }
+
+    --animate-pulse-x: pulse-x 3s linear infinite;
+  --animate-pulse-y: pulse-y 3s linear infinite;
+  --animate-node-glow: node-glow 3s ease-in-out infinite;
+
+  @keyframes pulse-x {
+    0% { left: 0%; opacity: 0; }
+    10%, 90% { opacity: 1; }
+    100% { left: 100%; opacity: 0; }
+  }
+  @keyframes pulse-y {
+    0% { top: 0%; opacity: 0; }
+    10%, 90% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+  @keyframes node-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(34 211 238 / 0); border-color: rgb(148 163 184 / 0.18); }
+    50% { box-shadow: 0 0 24px 0 rgb(34 211 238 / 0.35); border-color: rgb(34 211 238 / 0.6); }
+  }
 }
 
 @layer base {
