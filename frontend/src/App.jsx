@@ -7,6 +7,7 @@ import Placeholder from "./components/Placeholder";
 import Section from "./components/Section";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
+import ProjectsGrid from "./components/projects/ProjectsGrid";
 
 export default function App() {
   const { data, error, loading } = useSiteData();
@@ -35,7 +36,9 @@ export default function App() {
         <Section id="featured" eyebrow="01 / featured" title="Featured project">
           <FeaturedProject project={featured} profile={profile} />
         </Section>
-        <Section id="projects" eyebrow="02 / projects" title="Things I've built"><Placeholder lesson={7} /></Section>
+               <Section id="projects" eyebrow="02 / projects" title="Things I've built">
+          <ProjectsGrid projects={data?.projects} />
+        </Section>
         <Section id="skills" eyebrow="03 / skills" title="Tools I work with"><Placeholder lesson={8} /></Section>
         <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub"><Placeholder lesson={10} /></Section>
         <Section id="journey" eyebrow="05 / journey" title="Experience and certifications"><Placeholder lesson={8} /></Section>
