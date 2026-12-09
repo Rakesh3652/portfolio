@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import Placeholder from "./components/Placeholder";
 import Section from "./components/Section";
 import { useSiteData } from "./hooks/useSiteData";
+import Hero from "./components/hero/Hero";
 
 export default function App() {
   const { data, error, loading } = useSiteData();
@@ -21,20 +22,7 @@ export default function App() {
 
       <main id="main" aria-busy={loading}>
         {/* Hero: replaced by the animated version in Lesson 5. */}
-        <section id="top" className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center px-5 pt-16">
-          <p className="font-mono text-sm text-cyan">// hello, world</p>
-          <h1 className="mt-4 font-display text-5xl font-bold tracking-tight md:text-7xl">
-            {profile?.full_name ?? "Rakesh Prajapati"}
-          </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">
-            {profile?.headline ?? "AI Engineer and Full-Stack Developer"}
-          </p>
-          {error && (
-            <p role="alert" className="mt-6 font-mono text-sm text-violet">
-              Live data is unavailable right now. Please try again later.
-            </p>
-          )}
-        </section>
+                <Hero profile={profile} error={error} />
 
         <Section id="featured" eyebrow="01 / featured" title="Featured project"><Placeholder lesson={6} /></Section>
         <Section id="projects" eyebrow="02 / projects" title="Things I've built"><Placeholder lesson={7} /></Section>
