@@ -4,15 +4,16 @@ import json
 import logging
 import os
 from collections.abc import Iterator
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
-from typing import Literal
 
 from app.db import get_conn
 from app.llm import MODEL_MAIN, LLMError, stream_chat
 from app.rag.answer import build_messages, build_sources, no_answer_text
+from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
 
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -30,7 +31,7 @@ class ChatTurn(BaseModel):
 class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=500)
-    history: list[ChatTurn] = Field(default_factory=list, max_length=10)  # used from Lesson 15
+    history: list[ChatTurn] = Field(default_factory=list, max_length=10)
 
 
 def _sse(event: str, data) -> str:
@@ -38,15 +39,23 @@ def _sse(event: str, data) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-def _stream_answer(question: str, chunks: list[dict], sources: list[dict], email: str) -> Iterator[str]:
+def _stream_answer(
+    question: str,
+    search_query: str,
+    turns: list[dict],
+    chunks: list[dict],
+    sources: list[dict],
+    email: str,
+) -> Iterator[str]:
+    yield _sse("meta", {"search_query": search_query})
+
     if not chunks:
-        # Nothing relevant was retrieved: answer honestly without spending LLM quota.
         yield _sse("token", {"text": no_answer_text(email)})
         yield _sse("done", {})
         return
 
     try:
-        for piece in stream_chat(build_messages(question, chunks, email), model=MODEL_MAIN):
+        for piece in stream_chat(build_messages(question, chunks, email, turns), model=MODEL_MAIN):
             yield _sse("token", {"text": piece})
     except LLMError:
         logger.exception("Answer generation failed")
@@ -62,9 +71,12 @@ def chat_endpoint(body: ChatRequest) -> StreamingResponse:
     if os.environ.get("CHAT_ENABLED", "").lower() != "true":
         raise HTTPException(status_code=503, detail="Chat is not enabled yet.")
 
+    turns = recent_turns([turn.model_dump() for turn in body.history])
+    search_query = rewrite_question(body.message, turns)  # LLM call before opening the database
+
     try:
         with get_conn() as conn:
-            chunks = retrieve(conn, body.message)
+            chunks = retrieve(conn, search_query)
             sources = build_sources(conn, chunks)
             profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
     except Exception:
@@ -73,7 +85,7 @@ def chat_endpoint(body: ChatRequest) -> StreamingResponse:
 
     email = profile["email"] if profile else FALLBACK_EMAIL
     return StreamingResponse(
-        _stream_answer(body.message, chunks, sources, email),
+        _stream_answer(body.message, search_query, turns, chunks, sources, email),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
