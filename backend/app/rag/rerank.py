@@ -7,7 +7,7 @@ from app.llm import MODEL_SMALL, LLMError, chat
 
 logger = logging.getLogger(__name__)
 
-PASSAGE_CHARS = 500
+PASSAGE_CHARS = 1200
 MIN_SCORE = 3
 
 SYSTEM_PROMPT = """You rank search results for a portfolio chatbot about Rakesh Prajapati.

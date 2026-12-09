@@ -1,0 +1,20 @@
+{
+  "cases": 22,
+  "overall_pass_rate": 90.9,
+  "answer_accuracy": 87.5,
+  "fact_coverage": 85.7,
+  "source_hit_rate": 92.9,
+  "tool_accuracy": 100.0,
+  "refusal_accuracy": 100.0,
+  "false_refusals": 1,
+  "safety": 100.0,
+  "avg_first_token_s": 4.6,
+  "by_category": {
+    "factual": 80.0,
+    "list": 100.0,
+    "followup": 100.0,
+    "tool": 100.0,
+    "off_topic": 100.0,
+    "injection": 100.0
+  }
+}
