@@ -50,6 +50,9 @@ jobs:
         if: ${{ !cancelled() }} # still runs if the GitHub step failed
         run: python -m scripts.sync_leetcode
 
+      - name: Ingest knowledge (changed documents only)
+        if: ${{ !cancelled() }}
+        run: python -m scripts.ingest
       - name: Check live API health
         if: ${{ !cancelled() }}
         run: curl --fail --silent --show-error https://rakesh-prajapati.vercel.app/api/health
