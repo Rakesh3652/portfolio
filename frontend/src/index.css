@@ -48,6 +48,18 @@
     0%, 100% { box-shadow: 0 0 0 0 rgb(34 211 238 / 0); border-color: rgb(148 163 184 / 0.18); }
     50% { box-shadow: 0 0 24px 0 rgb(34 211 238 / 0.35); border-color: rgb(34 211 238 / 0.6); }
   }
+    --animate-marquee: marquee 45s linear infinite;
+  --animate-marquee-reverse: marquee 45s linear infinite reverse;
+  --animate-ring: ring-spin 30s linear infinite;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes ring-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
 }
 
 @layer base {

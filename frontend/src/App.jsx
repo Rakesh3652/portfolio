@@ -1,13 +1,16 @@
 import { useEffect } from "react";
+import ContactSection from "./components/contact/ContactSection";
 import FeaturedProject from "./components/featured/FeaturedProject";
 import Footer from "./components/Footer";
 import Hero from "./components/hero/Hero";
+import JourneySection from "./components/journey/JourneySection";
 import Navbar from "./components/Navbar";
 import Placeholder from "./components/Placeholder";
+import ProjectsGrid from "./components/projects/ProjectsGrid";
 import Section from "./components/Section";
+import SkillsSection from "./components/skills/SkillsSection";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
-import ProjectsGrid from "./components/projects/ProjectsGrid";
 
 export default function App() {
   const { data, error, loading } = useSiteData();
@@ -36,13 +39,26 @@ export default function App() {
         <Section id="featured" eyebrow="01 / featured" title="Featured project">
           <FeaturedProject project={featured} profile={profile} />
         </Section>
-               <Section id="projects" eyebrow="02 / projects" title="Things I've built">
+
+        <Section id="projects" eyebrow="02 / projects" title="Things I've built">
           <ProjectsGrid projects={data?.projects} />
         </Section>
-        <Section id="skills" eyebrow="03 / skills" title="Tools I work with"><Placeholder lesson={8} /></Section>
-        <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub"><Placeholder lesson={10} /></Section>
-        <Section id="journey" eyebrow="05 / journey" title="Experience and certifications"><Placeholder lesson={8} /></Section>
-        <Section id="contact" eyebrow="06 / contact" title="Let's build something"><Placeholder lesson={8} /></Section>
+
+        <Section id="skills" eyebrow="03 / skills" title="Tools I work with">
+          <SkillsSection skills={data?.skills} />
+        </Section>
+
+        <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub">
+          <Placeholder lesson={10} />
+        </Section>
+
+        <Section id="journey" eyebrow="05 / journey" title="Experience and certifications">
+          <JourneySection experience={data?.experience} certifications={data?.certifications} />
+        </Section>
+
+        <Section id="contact" eyebrow="06 / contact" title="Get in touch">
+          <ContactSection profile={profile} />
+        </Section>
       </main>
 
       <Footer profile={profile} />
