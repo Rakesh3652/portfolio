@@ -1,84 +1,217 @@
-import { useEffect, useState } from "react";
-import { getMe, logout } from "../../lib/adminApi";
-import { timeAgo } from "../../lib/format";
+import { useCallback, useEffect, useState } from 'react'
+import { getMe, listProposals, loginUrl, logout } from '../../lib/adminApi'
+import AddKnowledge from './AddKnowledge'
+import ManageItems from './ManageItems'
+import ProposalList from './ProposalList'
+import { cardClass } from './styles'
+import { Button, Spinner } from './ui'
 
-const ERRORS = {
-  denied: "That GitHub account isn't allowed to manage this site.",
-  state: "Sign-in expired or was interrupted. Please try again.",
-  github: "GitHub sign-in failed. Please try again.",
-};
+const LOGIN_ERRORS = {
+  state: 'The sign-in link expired. Try again.',
+  github: "GitHub didn't respond. Try again.",
+  denied: "That GitHub account isn't allowed here.",
+}
 
-export default function AdminApp({ error }) {
-  const [session, setSession] = useState(null);
-  const [status, setStatus] = useState("loading"); // loading | signed-out | signed-in
+const TABS = [
+  { id: 'add', label: 'Add knowledge' },
+  { id: 'review', label: 'Review' },
+  { id: 'manage', label: 'Manage items' },
+]
 
-  useEffect(() => {
-    document.title = "Admin | Rakesh Prajapati";
-    getMe()
-      .then((data) => {
-        setSession(data);
-        setStatus("signed-in");
-      })
-      .catch(() => setStatus("signed-out"));
-  }, []);
+function readLoginError() {
+  const query = window.location.hash.split('?')[1]
+  if (!query) return null
+  return LOGIN_ERRORS[new URLSearchParams(query).get('error')] ?? null
+}
 
-  async function handleLogout() {
-    try {
-      await logout(session.csrf_token);
-    } finally {
-      setSession(null);
-      setStatus("signed-out");
-    }
-  }
+function Shell({ children }) {
+  return <main className="min-h-screen bg-[#05070d] text-slate-200">{children}</main>
+}
 
+function SignIn({ notice }) {
   return (
-    <main className="mx-auto flex min-h-svh max-w-3xl flex-col justify-center px-5 py-16">
-      <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan">/#/admin</p>
-      <h1 className="mt-3 font-display text-4xl font-bold">Admin</h1>
-
-      {status === "loading" && <p className="mt-6 font-mono text-sm text-muted">Checking your session…</p>}
-
-      {status === "signed-out" && (
-        <div className="mt-6 max-w-md">
-          <p className="text-muted">Sign in to manage what the website and the AI assistant know.</p>
-          {error && ERRORS[error] && (
-            <p role="alert" className="mt-5 rounded-xl border border-violet/40 px-4 py-3 text-sm text-violet">
-              {ERRORS[error]}
+    <Shell>
+      <div className="mx-auto flex min-h-screen max-w-md items-center px-4">
+        <div className={`${cardClass} w-full text-center`}>
+          <div className="mx-auto flex size-12 items-center justify-center rounded-xl bg-violet-400/15 font-semibold text-violet-300">
+            RP
+          </div>
+          <h1 className="mt-4 text-xl font-semibold text-slate-100">Admin</h1>
+          <p className="mt-1 text-sm text-slate-400">Only the site owner can sign in.</p>
+          {notice && (
+            <p role="alert" className="mt-4 rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200">
+              {notice}
             </p>
           )}
           <a
-            href="/api/auth/login"
-            className="mt-8 inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3 font-medium text-bg transition-colors hover:bg-ink/85"
+            href={loginUrl}
+            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-cyan-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-cyan-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-400"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z" />
-            </svg>
             Sign in with GitHub
           </a>
+          <a href="#/" className="mt-4 inline-block text-sm text-slate-400 hover:text-slate-200">
+            ← Back to site
+          </a>
         </div>
-      )}
+      </div>
+    </Shell>
+  )
+}
 
-      {status === "signed-in" && session && (
-        <div className="mt-6">
-          <p className="flex items-center gap-2 text-lg">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-cyan shadow-[0_0_10px_rgba(34,211,238,0.9)]" />
-            Signed in as <strong>@{session.login}</strong>
-          </p>
-          <p className="mt-1 font-mono text-xs text-muted">Session ends {timeAgo(session.expires_at)}</p>
-          <div className="mt-8 rounded-2xl border border-dashed border-line p-10 text-center font-mono text-sm text-muted">
-            Knowledge manager arrives in Lesson 23
+export default function AdminApp() {
+  const [me, setMe] = useState(undefined) // undefined = loading, null = signed out
+  const [notice, setNotice] = useState(readLoginError)
+  const [tab, setTab] = useState('add')
+  const [proposals, setProposals] = useState(null)
+  const [toast, setToast] = useState(null)
+
+  useEffect(() => {
+    if (window.location.hash.includes('?')) {
+      window.history.replaceState(null, '', `${window.location.pathname}#/admin`)
+    }
+    getMe()
+      .then(setMe)
+      .catch(() => {
+        setMe(null)
+        setNotice("Couldn't reach the server. Try again in a moment.")
+      })
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return undefined
+    const timer = setTimeout(() => setToast(null), 6000)
+    return () => clearTimeout(timer)
+  }, [toast])
+
+  const handleError = useCallback((err) => {
+    if (err.status === 401 || err.status === 403) {
+      setMe(null)
+      setNotice('Your session expired. Sign in again.')
+      return
+    }
+    setToast({ type: 'error', text: err.message })
+  }, [])
+
+  const notify = useCallback((text) => setToast({ type: 'success', text }), [])
+
+  const loadProposals = useCallback(async () => {
+    try {
+      setProposals(await listProposals())
+    } catch (err) {
+      handleError(err)
+    }
+  }, [handleError])
+
+  useEffect(() => {
+    if (me) loadProposals()
+  }, [me, loadProposals])
+
+  async function handleCreated(count, problems) {
+    const skipped = problems.length ? ` Skipped: ${problems.join('; ')}` : ''
+    notify(`${count} proposal${count === 1 ? '' : 's'} ready for review.${skipped}`)
+    await loadProposals()
+    setTab('review')
+  }
+
+  async function handleSignOut() {
+    try {
+      await logout()
+    } catch {
+      // The session is cleared locally either way.
+    }
+    setMe(null)
+    setNotice('You signed out.')
+  }
+
+  if (me === undefined) {
+    return (
+      <Shell>
+        <div className="flex min-h-screen items-center justify-center gap-2 text-sm text-slate-400">
+          <Spinner /> Checking your session…
+        </div>
+      </Shell>
+    )
+  }
+
+  if (!me) return <SignIn notice={notice} />
+
+  const pending = proposals?.length ?? 0
+  const expires = new Date(me.expires_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+  return (
+    <Shell>
+      <div className="mx-auto max-w-4xl px-4 py-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-violet-400/15 text-sm font-semibold text-violet-300">
+              RP
+            </div>
+            <div>
+              <h1 className="text-lg font-semibold text-slate-100">Knowledge manager</h1>
+              <p className="text-xs text-slate-400">
+                Signed in as {me.login} · session ends {expires}
+              </p>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-8 rounded-full border border-line px-6 py-3 transition-colors hover:border-cyan hover:text-cyan"
-          >
-            Sign out
-          </button>
-        </div>
-      )}
+          <div className="flex gap-2">
+            <a
+              href="#/"
+              className="inline-flex items-center rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-200 transition-colors hover:border-slate-500 hover:bg-white/5"
+            >
+              View site
+            </a>
+            <Button onClick={handleSignOut}>Sign out</Button>
+          </div>
+        </header>
 
-      <a href="#/" className="mt-12 font-mono text-xs text-muted hover:text-cyan">← Back to portfolio</a>
-    </main>
-  );
+                <div role="tablist" aria-label="Admin sections" className="mt-6 flex gap-1 border-b border-slate-800">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              id={`tab-${t.id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              aria-controls="admin-panel"
+              onClick={() => setTab(t.id)}
+              className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors ${
+                tab === t.id ? 'border-cyan-400 text-cyan-300' : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t.label}
+              {t.id === 'review' && pending > 0 && (
+                <span className="rounded-full bg-cyan-400/15 px-2 text-xs text-cyan-300">{pending}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <section id="admin-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="mt-6">
+          {tab === 'add' && <AddKnowledge onCreated={handleCreated} onError={handleError} />}
+          {tab === 'review' && (
+            <ProposalList proposals={proposals} onChanged={loadProposals} notify={notify} onError={handleError} />
+          )}
+          {tab === 'manage' && <ManageItems notify={notify} onError={handleError} />}
+        </section>
+      </div>
+
+      <div aria-live="polite" className="fixed bottom-4 right-4 z-50 max-w-sm">
+        {toast && (
+          <div
+            role={toast.type === 'error' ? 'alert' : 'status'}
+            className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${
+              toast.type === 'error'
+                ? 'border-red-500/40 bg-[#1a0b10] text-red-200'
+                : 'border-cyan-400/40 bg-[#071a20] text-cyan-100'
+            }`}
+          >
+            <span className="flex-1">{toast.text}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setToast(null)} className="text-slate-400 hover:text-slate-200">
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+    </Shell>
+  )
 }
