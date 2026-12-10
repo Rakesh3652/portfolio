@@ -158,3 +158,32 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
     created_at    timestamptz NOT NULL DEFAULT now(),
     expires_at    timestamptz NOT NULL
 );
+
+-- -----------------------------------------------------------------
+-- Knowledge manager
+-- -----------------------------------------------------------------
+
+-- Free-form knowledge added by the admin (also ingested for the chatbot).
+CREATE TABLE IF NOT EXISTS knowledge_notes (
+    id          serial PRIMARY KEY,
+    title       text NOT NULL,
+    content     text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT notes_no_phone CHECK (
+        content !~ '(^|[^0-9])(\+?91[ -]?)?[6-9][0-9]{4}[ -]?[0-9]{5}([^0-9]|$)'
+    )
+);
+
+-- AI-generated proposals waiting for the admin's decision.
+CREATE TABLE IF NOT EXISTS proposals (
+    id           serial PRIMARY KEY,
+    kind         text NOT NULL CHECK (kind IN ('skill', 'project', 'experience', 'certification', 'note')),
+    payload      jsonb NOT NULL,
+    reason       text,
+    source_text  text,
+    status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    target_id    integer,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    decided_at   timestamptz
+);

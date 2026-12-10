@@ -135,4 +135,17 @@ def build_documents(conn: Connection) -> list[dict]:
         + _skills_doc(conn)
         + _certifications_doc(conn)
         + _readme_docs(conn)
+        + _note_docs(conn)
     )
+
+def _note_docs(conn: Connection) -> list[dict]:
+    rows = conn.execute("SELECT id, title, content FROM knowledge_notes ORDER BY id").fetchall()
+    return [
+        {
+            "source_type": "admin_note",
+            "source_key": f"note:{r['id']}",
+            "title": r["title"],
+            "content": f"# {r['title']}\n\n{r['content']}",
+        }
+        for r in rows
+    ]

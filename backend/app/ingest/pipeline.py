@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 INGEST_VERSION = "v1"
 
 # Only these types are rebuilt (and pruned) here. Admin notes (Lesson 22) are managed separately.
-MANAGED_TYPES = ["profile", "project", "experience", "skills", "certifications", "github_readme"]
+MANAGED_TYPES = ["profile", "project", "experience", "skills", "certifications", "github_readme", "admin_note"]
 
 
 def _fingerprint(title: str, content: str) -> str:
