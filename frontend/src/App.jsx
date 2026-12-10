@@ -1,22 +1,32 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import ChatWidget from "./components/chat/ChatWidget";
 import ContactSection from "./components/contact/ContactSection";
 import FeaturedProject from "./components/featured/FeaturedProject";
 import Footer from "./components/Footer";
 import Hero from "./components/hero/Hero";
 import JourneySection from "./components/journey/JourneySection";
 import Navbar from "./components/Navbar";
-import StatsSection from "./components/stats/StatsSection";
 import ProjectsGrid from "./components/projects/ProjectsGrid";
 import Section from "./components/Section";
 import SkillsSection from "./components/skills/SkillsSection";
+import StatsSection from "./components/stats/StatsSection";
+import { useHashRoute } from "./hooks/useHashRoute";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
-import ChatWidget from "./components/chat/ChatWidget";
-import AdminApp from "./components/admin/AdminApp";
-import { useHashRoute } from "./hooks/useHashRoute";
+
+// Admin code is downloaded only when someone opens /#/admin.
+const AdminApp = lazy(() => import("./components/admin/AdminApp"));
+
+function skipToContent(event) {
+  // Move focus without touching the URL hash (the hash holds our route).
+  event.preventDefault();
+  const main = document.getElementById("main");
+  main?.focus();
+  main?.scrollIntoView();
+}
 
 export default function App() {
-    const route = useHashRoute();
+  const route = useHashRoute();
   const { data, error, loading } = useSiteData();
   const profile = data?.profile;
   const featured = data?.projects?.find((project) => project.is_featured);
@@ -25,21 +35,24 @@ export default function App() {
   useEffect(() => {
     if (data) ScrollTrigger.refresh();
   }, [data]);
-    if (route.path.startsWith("/admin")) {
-    return <AdminApp error={route.params.get("error")} />;
+
+  if (route.path.startsWith("/admin")) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#05070d]" />}>
+        <AdminApp />
+      </Suspense>
+    );
   }
+
   return (
     <>
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2"
-      >
+      <a href="#main" className="skip-link" onClick={skipToContent}>
         Skip to content
       </a>
 
       <Navbar />
 
-      <main id="main" aria-busy={loading}>
+      <main id="main" tabIndex={-1} aria-busy={loading} className="outline-none">
         <Hero profile={profile} error={error} />
 
         <Section id="featured" eyebrow="01 / featured" title="Featured project">
@@ -54,11 +67,10 @@ export default function App() {
           <SkillsSection skills={data?.skills} />
         </Section>
 
-              <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub">
+        <Section id="stats" eyebrow="04 / live stats" title="LeetCode and GitHub">
           <StatsSection profile={profile} />
         </Section>
 
-        
         <Section id="journey" eyebrow="05 / journey" title="Experience and certifications">
           <JourneySection experience={data?.experience} certifications={data?.certifications} />
         </Section>
@@ -69,8 +81,7 @@ export default function App() {
       </main>
 
       <Footer profile={profile} />
-            <ChatWidget />
+      <ChatWidget />
     </>
-    
   );
 }

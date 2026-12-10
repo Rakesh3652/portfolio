@@ -65,6 +65,18 @@ export default function AdminApp() {
   const [proposals, setProposals] = useState(null)
   const [toast, setToast] = useState(null)
 
+    useEffect(() => {
+    const previousTitle = document.title
+    document.title = 'Admin · Rakesh Prajapati'
+    const robots = document.createElement('meta')
+    robots.name = 'robots'
+    robots.content = 'noindex, nofollow'
+    document.head.appendChild(robots)
+    return () => {
+      document.title = previousTitle
+      robots.remove()
+    }
+  }, [])
   useEffect(() => {
     if (window.location.hash.includes('?')) {
       window.history.replaceState(null, '', `${window.location.pathname}#/admin`)
