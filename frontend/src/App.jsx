@@ -12,8 +12,11 @@ import SkillsSection from "./components/skills/SkillsSection";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
 import ChatWidget from "./components/chat/ChatWidget";
+import AdminApp from "./components/admin/AdminApp";
+import { useHashRoute } from "./hooks/useHashRoute";
 
 export default function App() {
+    const route = useHashRoute();
   const { data, error, loading } = useSiteData();
   const profile = data?.profile;
   const featured = data?.projects?.find((project) => project.is_featured);
@@ -22,7 +25,9 @@ export default function App() {
   useEffect(() => {
     if (data) ScrollTrigger.refresh();
   }, [data]);
-
+    if (route.path.startsWith("/admin")) {
+    return <AdminApp error={route.params.get("error")} />;
+  }
   return (
     <>
       <a
@@ -66,5 +71,6 @@ export default function App() {
       <Footer profile={profile} />
             <ChatWidget />
     </>
+    
   );
 }

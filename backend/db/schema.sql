@@ -145,3 +145,16 @@ CREATE TABLE IF NOT EXISTS usage_daily (
     messages    integer NOT NULL DEFAULT 0,
     est_tokens  bigint NOT NULL DEFAULT 0
 );
+
+-- -----------------------------------------------------------------
+-- Admin sessions
+-- -----------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+    token_hash    text PRIMARY KEY,          -- SHA-256 of the cookie value; the raw token is never stored
+    github_login  text NOT NULL,
+    csrf_token    text NOT NULL,
+    user_agent    text,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    expires_at    timestamptz NOT NULL
+);

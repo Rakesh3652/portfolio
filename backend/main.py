@@ -5,7 +5,7 @@ import os
 
 from fastapi import FastAPI
 
-from app.routes import chat, health, site, stats
+from app.routes import auth, chat, health, site, stats
 
 logging.basicConfig(level=logging.INFO)
 
@@ -26,3 +26,5 @@ app.include_router(site.router)
 app.include_router(stats.router)
 
 app.include_router(chat.router)
+
+app.include_router(auth.router)
