@@ -11,6 +11,7 @@ import Section from "./components/Section";
 import SkillsSection from "./components/skills/SkillsSection";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
+import ChatWidget from "./components/chat/ChatWidget";
 
 export default function App() {
   const { data, error, loading } = useSiteData();
@@ -63,6 +64,7 @@ export default function App() {
       </main>
 
       <Footer profile={profile} />
+            <ChatWidget />
     </>
   );
 }

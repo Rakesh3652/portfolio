@@ -64,6 +64,13 @@ export default function Hero({ profile, error }) {
           >
             Get in touch
           </a>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event("open-chat"))}
+            className="rounded-full border border-violet/60 px-6 py-3 font-medium text-violet transition-colors hover:bg-violet hover:text-bg"
+          >
+            Ask my AI
+          </button>
         </div>
 
         {error && (
