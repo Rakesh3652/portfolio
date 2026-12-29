@@ -42,6 +42,33 @@ def _payload(messages, model, max_tokens, temperature, reasoning_effort) -> dict
     return payload
 
 
+def _complete(payload: dict, timeout: float) -> dict:
+    """One non-streaming completion; returns the message. Helper steps fall back to Gemini.
+
+    Groq's free tier allows 100 small-model requests a day and one chat message needs 2-3, so without
+    the fallback ranking and card selection stop working after about 40 messages.
+    """
+    try:
+        response = httpx.post(GROQ_URL, headers=_bearer("GROQ_API_KEY"), json=payload, timeout=timeout)
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]
+    except httpx.HTTPError as exc:
+        if payload["model"] != MODEL_SMALL:
+            raise LLMError(f"Groq request failed: {exc}") from exc
+        logger.warning("Groq small model unavailable; using %s", FALLBACK_MODEL)
+
+    fallback = {**payload, "model": FALLBACK_MODEL, "max_tokens": payload["max_tokens"] + 800}
+    fallback.pop("reasoning_effort", None)
+    if FALLBACK_REASONING:
+        fallback["reasoning_effort"] = FALLBACK_REASONING
+    try:
+        response = httpx.post(GEMINI_URL, headers=_bearer("GEMINI_API_KEY"), json=fallback, timeout=12)
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]
+    except httpx.HTTPError as exc:
+        raise LLMError(f"Both providers failed: {exc}") from exc
+
+
 def chat(
     messages: list[dict],
     *,
@@ -52,16 +79,11 @@ def chat(
     reasoning_effort: str | None = "low",
     timeout: float = 30,
 ) -> str:
-    """Single (non-streaming) Groq completion. Returns the assistant's text."""
+    """Single (non-streaming) completion. Returns the assistant's text."""
     payload = _payload(messages, model, max_tokens, temperature, reasoning_effort)
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
-    try:
-        response = httpx.post(GROQ_URL, headers=_bearer("GROQ_API_KEY"), json=payload, timeout=timeout)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise LLMError(f"Groq request failed: {exc}") from exc
-    return response.json()["choices"][0]["message"].get("content") or ""
+    return _complete(payload, timeout).get("content") or ""
 
 
 def _stream(url: str, headers: dict, payload: dict, timeout: float) -> Iterator[str]:
@@ -132,13 +154,7 @@ def chat_tools(
 ) -> list[dict]:
     """Let the model choose tools. Returns [{"name": ..., "arguments": {...}}] (possibly empty)."""
     payload = {**_payload(messages, model, max_tokens, 0, "low"), "tools": tools, "tool_choice": "auto"}
-    try:
-        response = httpx.post(GROQ_URL, headers=_bearer("GROQ_API_KEY"), json=payload, timeout=timeout)
-        response.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise LLMError(f"Groq tool call failed: {exc}") from exc
-
-    message = response.json()["choices"][0]["message"]
+    message = _complete(payload, timeout)
     calls = []
     for call in message.get("tool_calls") or []:
         function = call.get("function") or {}

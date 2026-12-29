@@ -4,6 +4,7 @@ import logging
 import re
 import secrets
 import unicodedata
+from collections.abc import Iterable
 from urllib.parse import urlparse
 
 from app.llm import LLMError, chat
@@ -115,14 +116,17 @@ ALLOWED_LINKS = {
 URL_PATTERN = re.compile(r"(?:https?://|www\.)[^\s<>()\[\]\"']+", re.IGNORECASE)
 
 
-def _is_allowed_link(url: str) -> bool:
+def _is_allowed_link(url: str, hosts: frozenset[str] = frozenset()) -> bool:
     parsed = urlparse(url if url.lower().startswith("http") else f"https://{url}")
-    prefix = ALLOWED_LINKS.get((parsed.hostname or "").lower())
+    host = (parsed.hostname or "").lower()
+    if host in hosts:
+        return True
+    prefix = ALLOWED_LINKS.get(host)
     return prefix is not None and parsed.path.lower().startswith(prefix)
 
 
-def sanitize_links(text: str) -> str:
-    return URL_PATTERN.sub(lambda m: m.group(0) if _is_allowed_link(m.group(0)) else "[link removed]", text)
+def sanitize_links(text: str, hosts: frozenset[str] = frozenset()) -> str:
+    return URL_PATTERN.sub(lambda m: m.group(0) if _is_allowed_link(m.group(0), hosts) else "[link removed]", text)
 
 
 class OutputGuard:
@@ -130,7 +134,9 @@ class OutputGuard:
 
     HOLDBACK = 24
 
-    def __init__(self) -> None:
+    def __init__(self, demo_urls: Iterable[str | None] = ()) -> None:
+        # Live demos of Rakesh's own projects (from the database) are allowed by exact host name.
+        self.hosts = frozenset(host for url in demo_urls if url and (host := urlparse(url).hostname))
         self.buffer = ""
         self.leaked = False
 
@@ -151,11 +157,11 @@ class OutputGuard:
         if cut <= 0:
             return ""
         safe, self.buffer = self.buffer[:cut], self.buffer[cut:]
-        return sanitize_links(safe)
+        return sanitize_links(safe, self.hosts)
 
     def flush(self) -> str:
         if self.leaked:
             return ""
-        safe = sanitize_links(redact_phone(self.buffer))
+        safe = sanitize_links(redact_phone(self.buffer), self.hosts)
         self.buffer = ""
         return safe

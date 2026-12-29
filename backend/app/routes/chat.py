@@ -12,11 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import get_conn
 from app.llm import LLMError, stream_with_fallback
-from app.rag.answer import build_messages, build_sources, no_answer_text
+from app.rag.answer import build_messages, build_sources, is_decline
+from app.rag.facts import build_facts, load_projects
 from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input, clean_history
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
-from app.rag.tools import plan_tools, run_tools
+from app.rag.tools import build_blocks, plan_tools
 from app.ratelimit import check_rate_limit, record_tokens, visitor_id
 
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -64,21 +65,14 @@ def _stream_refusal() -> Iterator[str]:
     yield _sse("done", {})
 
 
-def _stream_answer(question, search_query, turns, chunks, sources, blocks, email) -> Iterator[str]:
+def _stream_answer(question, search_query, turns, chunks, sources, facts, calls, projects, profile, email) -> Iterator[str]:
     yield _sse("meta", {"search_query": search_query})
 
-    if not chunks:
-        yield _sse("token", {"text": no_answer_text(email)})
-        if blocks:
-            yield _sse("cards", blocks)
-        yield _sse("done", {})
-        _save_usage(SMALL_CALLS_TOKENS)
-        return
-
-    messages = build_messages(question, chunks, email, turns)
+    messages = build_messages(question, chunks, email, turns, facts)
     prompt_chars = sum(len(m["content"]) for m in messages)
     output_chars = 0
-    guard = OutputGuard()
+    answer = ""
+    guard = OutputGuard(project["live_url"] for project in projects)
     try:
         for piece in stream_with_fallback(messages):
             output_chars += len(piece)
@@ -89,6 +83,7 @@ def _stream_answer(question, search_query, turns, chunks, sources, blocks, email
                 yield _sse("done", {})
                 return
             if safe:
+                answer += safe
                 yield _sse("token", {"text": safe})
     except LLMError:
         logger.exception("Answer generation failed on all providers")
@@ -99,10 +94,12 @@ def _stream_answer(question, search_query, turns, chunks, sources, blocks, email
 
     tail = guard.flush()
     if tail:
+        answer += tail
         yield _sse("token", {"text": tail})
-    if blocks:
+    declined = is_decline(answer)
+    if blocks := build_blocks(calls, projects, profile, answer, declined):
         yield _sse("cards", blocks)
-    yield _sse("sources", sources)
+    yield _sse("sources", [] if declined else sources)
     yield _sse("done", {})
 
 
@@ -115,7 +112,7 @@ def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
     try:
         with get_conn() as conn:
             allowed, retry_after, reason = check_rate_limit(conn, visitor_id(request))
-            profile = conn.execute("SELECT email FROM profile WHERE id = 1").fetchone()
+            profile = conn.execute("SELECT email, linkedin_url, github_url FROM profile WHERE id = 1").fetchone()
     except Exception:
         logger.exception("Rate limit check failed")
         raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
@@ -141,15 +138,16 @@ def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
         with get_conn() as conn:
             chunks = retrieve(conn, search_query)
             sources = build_sources(conn, chunks)
-            catalog = conn.execute("SELECT slug, name FROM projects ORDER BY sort_order, id LIMIT 40").fetchall()
-            blocks = run_tools(conn, plan_tools(search_query, catalog))
+            projects = load_projects(conn)
+            facts = build_facts(conn, projects)
+            calls = plan_tools(search_query, projects)
     except Exception:
         logger.exception("Retrieval failed")
         raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.")
 
     # 4. Stream the guarded answer.
     return StreamingResponse(
-        _stream_answer(body.message, search_query, turns, chunks, sources, blocks, email),
+        _stream_answer(body.message, search_query, turns, chunks, sources, facts, calls, projects, profile, email),
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
