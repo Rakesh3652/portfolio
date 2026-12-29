@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import get_conn
 from app.llm import LLMError, stream_with_fallback
-from app.rag.answer import build_messages, build_sources, is_decline
+from app.rag.answer import build_messages, build_sources, fixed_reply, is_decline
 from app.rag.facts import build_facts, load_projects
 from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input, clean_history, demo_hosts, strip_blocked_links
 from app.rag.memory import recent_turns, rewrite_question
@@ -60,8 +60,8 @@ def _limit_message(reason: str, seconds: int, email: str) -> str:
     return f"You've reached the chat limit for now. Please try again later, or email Rakesh at {email}."
 
 
-def _stream_refusal() -> Iterator[str]:
-    yield _sse("token", {"text": REFUSAL_TEXT})
+def _stream_text(text: str) -> Iterator[str]:
+    yield _sse("token", {"text": text})
     yield _sse("done", {})
 
 
@@ -127,11 +127,14 @@ def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
             headers={"Retry-After": str(retry_after)},
         )
 
-    # 2. Input guards.
+    # 2. Fixed replies for "who am I?" and "who are you?", then input guards.
+    if reply := fixed_reply(body.message):
+        return StreamingResponse(_stream_text(reply), media_type="text/event-stream", headers=SSE_HEADERS)
+
     ok, guard_reason = check_input(body.message)
     if not ok:
         logger.warning("Blocked chat input (%s): %.80r", guard_reason, body.message)
-        return StreamingResponse(_stream_refusal(), media_type="text/event-stream", headers=SSE_HEADERS)
+        return StreamingResponse(_stream_text(REFUSAL_TEXT), media_type="text/event-stream", headers=SSE_HEADERS)
 
     # 3. Memory, retrieval and tools.
     turns = recent_turns(clean_history([turn.model_dump() for turn in body.history]))
