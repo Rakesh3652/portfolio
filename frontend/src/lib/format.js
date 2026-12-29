@@ -1,4 +1,4 @@
-/** Public copy of the resume (no phone number), served from /public. */
+/** Public copy of the resume (includes the phone number, by choice), served from /public. */
 export const RESUME_URL = "/Rakesh_Prajapati_Resume.pdf";
 
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
