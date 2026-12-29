@@ -6,7 +6,7 @@
   {"id": "f03", "category": "factual", "question": "When did Rakesh's Labmentix internship start and end?",
    "expect": {"must_include": ["dec 2025|december 2025", "apr 2026|april 2026"], "source": "experience"}},
   {"id": "f04", "category": "factual", "question": "What is Rakesh's CGPA?",
-   "expect": {"must_include": ["8.95"], "source": "profile"}},
+   "expect": {"must_include": ["8.96"], "source": "profile"}},
   {"id": "f05", "category": "factual", "question": "Which college does Rakesh study at?",
    "expect": {"must_include": ["thakur"], "source": "profile"}},
   {"id": "f06", "category": "factual", "question": "Which TryHackMe certifications does Rakesh have?",
