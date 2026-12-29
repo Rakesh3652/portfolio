@@ -38,7 +38,10 @@ function Bullets({ items }) {
 function ProjectDetail({ project }) {
   return (
     <article>
-      <h3 className="font-display text-2xl font-semibold">{project.name}</h3>
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="font-display text-2xl font-semibold">{project.name}</h3>
+        {project.status && <span className="rounded-full bg-[#ffb454] px-3 py-1 text-sm font-semibold text-[#1c1206]">{project.status}</span>}
+      </div>
       <p className="mt-2 leading-relaxed text-muted">{project.summary}</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <External href={project.live_url} className={mainButton}>Open live demo</External>

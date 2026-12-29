@@ -138,8 +138,19 @@ export function projectTexture(project, index, accent) {
     ctx.globalAlpha = 1;
     ctx.textAlign = "left";
 
+    if (project.status) {
+      ctx.font = `700 36px ${BODY}`;
+      const width = ctx.measureText(project.status).width + 48;
+      ctx.fillStyle = "#ffb454";
+      ctx.beginPath();
+      ctx.roundRect(w - width - 40, 40, width, 60, 30);
+      ctx.fill();
+      ctx.fillStyle = "#1c1206";
+      ctx.fillText(project.status, w - width - 16, 83);
+    }
+
     ctx.fillStyle = "#ffffff";
-    fitFont(ctx, project.name, 700, 104, DISPLAY, w - 120);
+    fitFont(ctx, project.name, 700, 104, DISPLAY, project.status ? w - 400 : w - 120);
     ctx.fillText(project.name, 60, 160);
 
     ctx.fillStyle = "#c3cde2";

@@ -38,7 +38,7 @@ const OVERRIDES = {
       "Raised evaluation accuracy from 90.9% to 100% on a 22-question test set and blocked 10/10 red-team prompt attacks.",
     ],
   },
-  "gh-hireflow-ai": { name: "HireFlow AI" },
+  "gh-hireflow-ai": { name: "HireFlow AI", status: "In progress" }, // remove status once it is finished
 };
 
 /** Split projects into the six shown on the wall and the remaining repositories. */
