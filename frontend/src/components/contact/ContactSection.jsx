@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RESUME_URL } from "../../lib/format";
 import Reveal from "../Reveal";
 
 export default function ContactSection({ profile }) {
@@ -57,6 +58,9 @@ export default function ContactSection({ profile }) {
             >
               {email}
             </button>
+            <a href={RESUME_URL} download className="rounded-full border border-line px-6 py-3 text-sm transition-colors hover:border-cyan hover:text-cyan">
+              Download resume
+            </a>
             <span aria-live="polite" className="font-mono text-xs text-cyan">
               {copied ? "Copied" : ""}
             </span>

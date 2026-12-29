@@ -1,3 +1,6 @@
+/** Public copy of the resume (no phone number), served from /public. */
+export const RESUME_URL = "/Rakesh_Prajapati_Resume.pdf";
+
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 
 /** "2025-12-01" -> "Dec 2025". Parsed as a local date so time zones can't shift the month. */

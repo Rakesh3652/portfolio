@@ -17,6 +17,8 @@ knowledge base, and serves a grounded AI chatbot that cites its sources. Everyth
 
 ## Features
 
+- **Walkable 3D room** — a Three.js room with a character: keyboard and mouse on desktop, joystick and swipe on phones.
+  A main menu opens any section in one click, and devices without WebGL get a regular page.
 - **RAG chatbot** — hybrid search (pgvector + Postgres full-text), Reciprocal Rank Fusion, LLM re-ranking,
   grounded answers with sources, conversation memory and streaming (Server-Sent Events).
 - **Tool calling** — the assistant can show project cards and contact options, with all data validated against the database.
@@ -29,7 +31,7 @@ knowledge base, and serves a grounded AI chatbot that cites its sources. Everyth
 - **Privacy by design** — personal phone numbers are blocked at four layers, including database `CHECK` constraints.
 - **Resilient** — automatic fallback from Groq to Gemini if the primary model fails before streaming starts.
 - **Polished frontend** — React + Tailwind v4 + GSAP animations, live LeetCode and GitHub widgets,
-  respects `prefers-reduced-motion`, keyboard accessible, SEO and social previews.
+  resume download, respects `prefers-reduced-motion`, keyboard accessible, SEO and social previews.
 
 ## Architecture
 
@@ -49,7 +51,7 @@ flowchart LR
 
 ### How a chat message is answered
 
-1. **Guard** – rate limit (5/min, 30/h, 60/day per hashed IP), then injection checks on the message and history.
+1. **Guard** – rate limit (5/min, 30/h, 60/day per hashed IP), then injection checks on the message; suspicious history turns are dropped.
 2. **Rewrite** – follow-ups like *"what stack did it use?"* become standalone search queries using recent history.
 3. **Retrieve** – vector search and keyword search run separately; results are merged with Reciprocal Rank Fusion (k = 60).
 4. **Re-rank** – a small model scores each passage 0–10; only relevant passages (score ≥ 3, top 6) are kept.
@@ -74,7 +76,7 @@ role-play jailbreaks, malicious links, PII requests).
 
 | Layer | Technology |
 |---|---|
-| Frontend | React, Vite, Tailwind CSS v4, GSAP, react-markdown |
+| Frontend | React, Three.js, Vite, Tailwind CSS v4, GSAP, react-markdown |
 | Backend | Python 3.14, FastAPI, Pydantic, psycopg 3, httpx |
 | Database | Neon Postgres with pgvector (HNSW) and full-text search (GIN) |
 | AI | Groq (gpt-oss-120b, gpt-oss-20b, Llama Prompt Guard 2), Gemini (embeddings, fallback chat) |
@@ -104,7 +106,8 @@ portfolio/
 │   └── eval/                   test cases and results
 ├── frontend/
 │   └── src/
-│       ├── components/         hero, projects, skills, stats, journey, contact, chat, admin
+│       ├── components/         world (3D room UI), chat, admin, and the fallback page sections
+│       ├── world/              Three.js engine, characters, textures
 │       ├── hooks/              data fetching, chat state, routing, reduced motion
 │       └── lib/                API clients, GSAP setup, formatting
 ├── .github/workflows/sync.yml  daily data sync
@@ -135,7 +138,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Useful scripts: `python -m scripts.ask "question"`,
+Open http://localhost:5173. To work on the frontend only, set `API_TARGET` to a deployed URL before `npm run dev`. Useful scripts: `python -m scripts.ask "question"`,
 `python -m scripts.evaluate`, `python -m scripts.redteam`.
 
 ### Environment variables

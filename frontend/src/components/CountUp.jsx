@@ -1,13 +1,16 @@
-import { useRef } from "react";
+import { useContext, useRef } from "react";
 import { gsap, useGSAP } from "../lib/gsap";
+import { StaticMotion } from "../lib/motion";
 
 /** Counts from 0 to `value` when scrolled into view. Screen readers get the final value. */
 export default function CountUp({ value, prefix = "", suffix = "", duration = 1.6 }) {
   const ref = useRef(null);
+  const isStatic = useContext(StaticMotion);
   const finalText = `${prefix}${value}${suffix}`;
 
   useGSAP(
     () => {
+      if (isStatic) return;
       const el = ref.current;
       const mm = gsap.matchMedia();
       mm.add("(prefers-reduced-motion: no-preference)", () => {

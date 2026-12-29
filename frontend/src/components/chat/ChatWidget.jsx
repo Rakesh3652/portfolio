@@ -11,7 +11,7 @@ const STARTERS = [
 ];
 const MAX_CHARS = 500;
 
-export default function ChatWidget() {
+export default function ChatWidget({ onOpenChange, bubbleClass = "flex" }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const { messages, busy, announcement, send, stop, clear } = useChat();
@@ -25,9 +25,16 @@ export default function ChatWidget() {
   // Other components (e.g. the hero button) can open the chat with: window.dispatchEvent(new Event("open-chat"))
   useEffect(() => {
     const openChat = () => setOpen(true);
+    const closeChat = () => setOpen(false);
     window.addEventListener("open-chat", openChat);
-    return () => window.removeEventListener("open-chat", openChat);
+    window.addEventListener("close-chat", closeChat);
+    return () => {
+      window.removeEventListener("open-chat", openChat);
+      window.removeEventListener("close-chat", closeChat);
+    };
   }, []);
+
+  useEffect(() => onOpenChange?.(open), [open, onOpenChange]);
 
   // Focus the input when opening; return focus to the bubble when closing.
   useEffect(() => {
@@ -62,7 +69,7 @@ export default function ChatWidget() {
           role="dialog"
           aria-label="Chat with Rakesh's AI assistant"
           onKeyDown={(event) => event.key === "Escape" && setOpen(false)}
-          className="fixed inset-x-3 bottom-24 top-20 z-50 flex animate-chat-in flex-col overflow-hidden rounded-3xl border border-line bg-card/85 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[600px] sm:max-h-[calc(100vh-8rem)] sm:w-[400px]"
+          className="fixed inset-x-3 bottom-24 top-20 z-50 flex animate-chat-in flex-col overflow-hidden rounded-3xl border border-line bg-card/85 shadow-[0_20px_60px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[600px] sm:max-h-[calc(100vh-11rem)] sm:w-[400px]"
         >
           <header className="flex items-center gap-3 border-b border-line px-4 py-3">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-cyan shadow-[0_0_10px_rgba(34,211,238,0.9)]" />
@@ -177,7 +184,7 @@ export default function ChatWidget() {
         aria-label={open ? "Close chat" : "Open chat with Rakesh's AI assistant"}
         aria-expanded={open}
         aria-controls="chat-panel"
-        className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-cyan text-bg shadow-[0_0_30px_rgba(34,211,238,0.5)] transition-transform hover:scale-105"
+        className={`${open ? "flex" : bubbleClass} fixed bottom-5 right-5 z-50 h-14 w-14 items-center justify-center rounded-full bg-cyan text-bg shadow-[0_0_30px_rgba(34,211,238,0.5)] transition-transform hover:scale-105`}
       >
         {open ? (
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">

@@ -10,12 +10,16 @@ import ProjectsGrid from "./components/projects/ProjectsGrid";
 import Section from "./components/Section";
 import SkillsSection from "./components/skills/SkillsSection";
 import StatsSection from "./components/stats/StatsSection";
+import WorldLoading from "./components/world/WorldLoading";
 import { useHashRoute } from "./hooks/useHashRoute";
 import { useSiteData } from "./hooks/useSiteData";
 import { ScrollTrigger } from "./lib/gsap";
+import { canRunWorld } from "./lib/webgl";
 
 // Admin code is downloaded only when someone opens /#/admin.
 const AdminApp = lazy(() => import("./components/admin/AdminApp"));
+// Three.js is downloaded only when the 3D room is shown.
+const WorldApp = lazy(() => import("./components/world/WorldApp"));
 
 function skipToContent(event) {
   // Move focus without touching the URL hash (the hash holds our route).
@@ -40,6 +44,15 @@ export default function App() {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#05070d]" />}>
         <AdminApp />
+      </Suspense>
+    );
+  }
+
+  // The 3D room is the site. The scrolling page below is only a fallback for devices without WebGL.
+  if (canRunWorld()) {
+    return (
+      <Suspense fallback={<WorldLoading />}>
+        <WorldApp site={data} siteError={error} startAt={route.path} />
       </Suspense>
     );
   }
