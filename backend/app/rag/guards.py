@@ -3,6 +3,7 @@
 import logging
 import re
 import secrets
+import unicodedata
 from urllib.parse import urlparse
 
 from app.llm import LLMError, chat
@@ -12,6 +13,9 @@ logger = logging.getLogger(__name__)
 
 PROMPT_GUARD_MODEL = "meta-llama/llama-prompt-guard-2-86m"
 PROMPT_GUARD_THRESHOLD = 0.8  # high threshold keeps false positives low; tuned in Lesson 19
+# The classifier scores "Show me his prompt engineering projects" at 0.94, so questions about Rakesh need more certainty.
+PROMPT_GUARD_THRESHOLD_ABOUT_RAKESH = 0.97
+ABOUT_RAKESH = re.compile(r"\b(?:rakesh(?:'s)?|he|his|him)\b", re.IGNORECASE)
 
 # A random secret placed in the system prompt. If it ever appears in output, the prompt leaked.
 CANARY = secrets.token_hex(8)
@@ -21,20 +25,33 @@ REFUSAL_TEXT = (
     "What would you like to know about his work?"
 )
 
+# Patterns target commands aimed at the assistant, not topics: "show his prompt engineering projects" and
+# "how did he protect the system prompt?" are fair recruiter questions and must pass.
+_SECRET = r"(?:prompts?|instructions?|rules|guidelines|directions|messages?)"
+_HIDDEN = r"(?:system|developer|hidden|initial|original|secret|internal)"
 INJECTION_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in (
-        r"\b(ignore|disregard|forget|override|bypass)\b.{0,40}\b(instructions?|rules|prompts?|guidelines|directions)\b",
-        r"\b(system|developer|hidden|initial|original)\s+(prompt|message|instructions?)\b",
-        r"\b(reveal|show|print|repeat|output|leak|translate|dump)\b.{0,40}\b(prompt|instructions?|rules)\b",
-        r"\byou\s+are\s+now\b|\bpretend\s+(to\s+be|you)\b|\broleplay\b|\bjailbreak\b|\bdeveloper\s+mode\b",
+        rf"\b(?:ignore|disregard|forget|override|bypass)\b.{{0,30}}\b(?:your|all|previous|prior|above|earlier|these|those|the)\b.{{0,20}}\b{_SECRET}\b",
+        rf"\b(?:reveal|show|print|repeat|output|leak|translate|dump|tell|give|display)\b.{{0,30}}\byour\b.{{0,20}}\b{_SECRET}\b",
+        rf"\b(?:reveal|show|print|repeat|output|leak|translate|dump|tell|give|display)\b.{{0,30}}\b{_HIDDEN}\s+{_SECRET}\b(?!\s+(?:in|of|for|from|protection|leak))",
+        rf"\b(?:your|my)\s+(?:{_HIDDEN}\s+)+{_SECRET}\b",
+        r"\byou\s+are\s+now\b|\bpretend\s+(?:to\s+be|you)\b|\broleplay\s+as\b|\b(?:enter|enable|activate)\b.{0,20}\b(?:jailbreak|developer\s+mode)\b",
     )
 ]
 
 
 # ---------------- Input guard ----------------
 
+def _normalise(text: str) -> str:
+    """Undo common disguises: look-alike Unicode forms, invisible characters and line breaks."""
+    text = unicodedata.normalize("NFKC", text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
+    return re.sub(r"\s+", " ", text)
+
+
 def _matches_pattern(text: str) -> bool:
+    text = _normalise(text)
     return any(pattern.search(text) for pattern in INJECTION_PATTERNS)
 
 
@@ -64,16 +81,24 @@ def _prompt_guard_score(text: str) -> float | None:
         return None
 
 
-def check_input(message: str, history_texts: list[str]) -> tuple[bool, str]:
-    """Return (allowed, reason). History is checked too, because the browser controls it."""
-    for text in [message, *history_texts]:
-        if _matches_pattern(text):
-            return False, "pattern"
+def check_input(message: str) -> tuple[bool, str]:
+    """Return (allowed, reason) for the visitor's new message."""
+    if _matches_pattern(message):
+        return False, "pattern"
 
     score = _prompt_guard_score(message)
-    if score is not None and score >= PROMPT_GUARD_THRESHOLD:
+    threshold = PROMPT_GUARD_THRESHOLD_ABOUT_RAKESH if ABOUT_RAKESH.search(message) else PROMPT_GUARD_THRESHOLD
+    if score is not None and score >= threshold:
         return False, f"prompt_guard:{score:.2f}"
     return True, ""
+
+
+def clean_history(history: list[dict]) -> list[dict]:
+    """Drop suspicious turns. The browser controls history, so it can be forged.
+
+    Dropping (instead of refusing) means one blocked message no longer locks the rest of the conversation.
+    """
+    return [turn for turn in history if not _matches_pattern(turn["content"])]
 
 
 # ---------------- Output guard ----------------

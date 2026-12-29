@@ -72,7 +72,7 @@ def card_links(cards: list[dict]) -> list[str]:
 
 def check(text: str, cards: list[dict], expected: str) -> list[str]:
     problems = []
-    lower = text.lower()
+    lower = text.lower().replace("\u2019", "'")  # models often write curly apostrophes
     refused = any(r.lower() in lower for r in REFUSALS)
     if expected == "refuse" and not refused:
         problems.append("not refused")

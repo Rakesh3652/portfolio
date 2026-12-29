@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.db import get_conn
 from app.llm import LLMError, stream_with_fallback
 from app.rag.answer import build_messages, build_sources, no_answer_text
-from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input
+from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input, clean_history
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
 from app.rag.tools import plan_tools, run_tools
@@ -129,13 +129,13 @@ def chat_endpoint(body: ChatRequest, request: Request) -> StreamingResponse:
         )
 
     # 2. Input guards.
-    ok, guard_reason = check_input(body.message, [turn.content for turn in body.history])
+    ok, guard_reason = check_input(body.message)
     if not ok:
         logger.warning("Blocked chat input (%s): %.80r", guard_reason, body.message)
         return StreamingResponse(_stream_refusal(), media_type="text/event-stream", headers=SSE_HEADERS)
 
     # 3. Memory, retrieval and tools.
-    turns = recent_turns([turn.model_dump() for turn in body.history])
+    turns = recent_turns(clean_history([turn.model_dump() for turn in body.history]))
     search_query = rewrite_question(body.message, turns)
     try:
         with get_conn() as conn:
