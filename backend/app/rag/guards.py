@@ -129,14 +129,29 @@ def sanitize_links(text: str, hosts: frozenset[str] = frozenset()) -> str:
     return URL_PATTERN.sub(lambda m: m.group(0) if _is_allowed_link(m.group(0), hosts) else "[link removed]", text)
 
 
+def demo_hosts(urls: Iterable[str | None]) -> frozenset[str]:
+    """Exact host names of Rakesh's own live demos (from the database)."""
+    return frozenset(host for url in urls if url and (host := urlparse(url).hostname))
+
+
+def strip_blocked_links(text: str, hosts: frozenset[str]) -> str:
+    """Remove links the bot may not share from its context, so answers don't point at a removed link."""
+    lines = []
+    for line in text.splitlines():
+        cleaned = URL_PATTERN.sub(lambda m: m.group(0) if _is_allowed_link(m.group(0), hosts) else "", line)
+        if cleaned != line and len(cleaned.strip()) < 40:
+            continue  # the line was only a label for that link
+        lines.append(cleaned)
+    return "\n".join(lines)
+
+
 class OutputGuard:
     """Filters streamed text. Holds back a short tail so split phones/links are still caught."""
 
     HOLDBACK = 24
 
-    def __init__(self, demo_urls: Iterable[str | None] = ()) -> None:
-        # Live demos of Rakesh's own projects (from the database) are allowed by exact host name.
-        self.hosts = frozenset(host for url in demo_urls if url and (host := urlparse(url).hostname))
+    def __init__(self, hosts: frozenset[str] = frozenset()) -> None:
+        self.hosts = hosts  # extra allowed link hosts, see demo_hosts()
         self.buffer = ""
         self.leaked = False
 

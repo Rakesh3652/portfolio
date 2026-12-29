@@ -14,7 +14,7 @@ from app.db import get_conn
 from app.llm import LLMError, stream_with_fallback
 from app.rag.answer import build_messages, build_sources, is_decline
 from app.rag.facts import build_facts, load_projects
-from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input, clean_history
+from app.rag.guards import REFUSAL_TEXT, OutputGuard, check_input, clean_history, demo_hosts, strip_blocked_links
 from app.rag.memory import recent_turns, rewrite_question
 from app.rag.retrieval import retrieve
 from app.rag.tools import build_blocks, plan_tools
@@ -68,11 +68,13 @@ def _stream_refusal() -> Iterator[str]:
 def _stream_answer(question, search_query, turns, chunks, sources, facts, calls, projects, profile, email) -> Iterator[str]:
     yield _sse("meta", {"search_query": search_query})
 
-    messages = build_messages(question, chunks, email, turns, facts)
+    hosts = demo_hosts(project["live_url"] for project in projects)
+    context = [{**chunk, "content": strip_blocked_links(chunk["content"], hosts)} for chunk in chunks]
+    messages = build_messages(question, context, email, turns, facts)
     prompt_chars = sum(len(m["content"]) for m in messages)
     output_chars = 0
     answer = ""
-    guard = OutputGuard(project["live_url"] for project in projects)
+    guard = OutputGuard(hosts)
     try:
         for piece in stream_with_fallback(messages):
             output_chars += len(piece)
